@@ -198,10 +198,18 @@ def nettoyage_express():
     if flag_nettoyage_rapide:
         return
     flag_nettoyage_rapide = True
+    with connect(CHEMIN_STOCKS) as conn:
+        cur = conn.cursor()
+        taille_old_historique = len(cur.execute("select * from historique").fetchall())
+        cur.close()
     run([os.path.join(os.getenv("appdata"), "nettoyage périodique", "Nettoyage.exe")]) # type: ignore
     with connect(CHEMIN_STOCKS) as conn:
         cur = conn.cursor()
-        taille_suprimee = cur.execute("select * from historique").fetchall()[-1][0]
+        historique = cur.execute("select * from historique").fetchall()
+        if len(historique) != taille_old_historique:
+            taille_suprimee = historique[-1][0]
+        else:
+            taille_suprimee = 0
         cur.close()
     if taille_suprimee > 1024 ** 3:
         taille_suprimee = f"{taille_suprimee//1024**3}Go"
