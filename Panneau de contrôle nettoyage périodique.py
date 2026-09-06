@@ -159,7 +159,6 @@ def historique_suivant():
         set_name_historique(historique)
     else:
         indice_historique = 0
-        affichage_historique.set("\nAucun nettoyage n'a été fait pour l'instant\n\n")
 
 def set_name_historique(historique):
     date = datetime.fromtimestamp(historique[indice_historique][1])
@@ -193,6 +192,21 @@ def historique_precedent():
     else:
         indice_historique = 0
 
+def fin_historique():
+    global indice_historique
+
+    with connect(CHEMIN_STOCKS) as conn:
+        cur = conn.cursor()
+        historique = cur.execute("select * from historique").fetchall()
+        cur.close()
+
+    if len(historique) == 0:
+        indice_historique = 0
+        affichage_historique.set("\nAucun nettoyage n'a été fait pour l'instant\n\n")
+    else:
+        indice_historique = len(historique) - 1
+        set_name_historique(historique)
+
 def nettoyage_express():
     global flag_nettoyage_rapide
     if flag_nettoyage_rapide:
@@ -222,6 +236,8 @@ def nettoyage_express():
     
     showinfo("Nettoyage terminé", f"Vous avez nettoyé avec sucés {taille_suprimee} de fichier inutilisés.")
     flag_nettoyage_rapide = False
+
+    fin_historique()
 
 setup()
 
@@ -266,9 +282,9 @@ tk.Button(frame_gestion, text="Modifier ce mobitoring", command=modifier).grid(c
 # Eléments pour l'historique
 tk.Label(frame_historique, text="Voici l'historique de tout les netoyages\nque ce logiciel à effectué.\n").pack()
 tk.Label(frame_historique, textvariable=affichage_historique).pack()
-historique_suivant()
-tk.Button(frame_historique, text="←", command=historique_precedent).pack(side='left')
-tk.Button(frame_historique, text="→", command=historique_suivant).pack(side="right")
+fin_historique()
+tk.Button(frame_historique, text="←", command=historique_suivant).pack(side='left')
+tk.Button(frame_historique, text="→", command=historique_precedent).pack(side="right")
 
 # Eléments généraux
 tk.Label(app, text="Cette application est encore en développement et ne présente aucune mesure de sécurité sur les supressions\nne l'utiliser que sur des dossiers qui sont sûrs !", fg="red").pack(side='top')
