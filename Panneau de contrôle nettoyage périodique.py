@@ -12,12 +12,13 @@ from tkinter.filedialog import askdirectory
 import os
 from sqlite3 import connect, DatabaseError
 from tkinter.messagebox import askokcancel, showinfo, showerror
-from subprocess import run
+from subprocess import run, Popen, DETACHED_PROCESS, CREATE_NEW_PROCESS_GROUP
 from requests import get
 import ctypes
 import sys
 from datetime import datetime
 import json
+from time import sleep
 
 
 ####################################################################
@@ -36,59 +37,81 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "aout"
 # Setup pour cette utilisation et les utilisations futures
 def setup():
     chemin_data = os.path.join(os.getenv("appdata"), "nettoyage périodique") # pyright:ignore
+    
+    cree_taches_si_absentes() # Créé des tache automatique pour le bon fonctionnement de ce programme: 
+                              # Elle exécute un .exe que j'ai aussi créé dont le code source peut être retrouvé ici: https://github.com/Julosse27/Nettoyage-d-inactivite/blob/main/Nettoyage.py
 
-    if os.path.relpath(sys.executable) != "Panneau de contrôle nettoyage périodique.exe": # Si cette exécution est l'update
+    with get("https://raw.github.com/Julosse27/Nettoyage-d-inactivite/main/Ressources/update.json") as response: # Récupère les infos de la dernière mise à jour en date
+        infos_update = json.loads(response.content)
 
-        os.replace(sys.executable, os.path.join(os.path.dirname(sys.executable), "Panneau de contrôle nettoyage périodique.exe")) # Remplacer l'exécutable original
+    if not os.path.exists(chemin_data): # Si l'utilisateur n'avait pas encore installé le logiciel
+        # Mise en place de tout les fichier nécéssaires
+        
+        modifs = infos_update["files"]
+        
+        for name, link in modifs:
+            chemin_fichier = os.path.join(chemin_data, name)
+            with open(chemin_fichier, "wb") as file:
+                with get(link) as response:
+                    file.write(response.content)
 
-        if not os.path.exists(CHEMIN_STOCKS):
-            creation_base_donnees()
-    else: # Sinon
-        cree_taches_si_absentes() # Créé des tache automatique pour le bon fonctionnement de ce programme: 
-                                  # Elle exécute un .exe que j'ai aussi créé dont le code source peut être retrouvé ici: https://github.com/Julosse27/Nettoyage-d-inactivite/blob/main/Nettoyage.py
+        creation_base_donnees()
+    else:
+        if infos_update["version"] != VERSION:
 
-        with get("https://raw.github.com/Julosse27/Nettoyage-d-inactivite/main/Ressources/update.json") as response: # Récupère les infos de la dernière mise à jour en date
-            infos_update = json.loads(response.content)
+            if askokcancel("Update", f"Une nouvelle version est disponible({infos_update["version"]}).\n\nVoulez-vous mettre à jour le logiciel ?", icon="question", default="ok"):
+                nouveau_exe = os.path.join(os.path.dirname(sys.executable), f"Panneau de contrôle nettoyage périodique{infos_update["version"]}.exe")
 
-        if not os.path.exists(chemin_data): # Si l'utilisateur n'avait pas encore installé le logiciel
-            # Mise en place de tout les fichier nécéssaires
-            
-            modifs = infos_update["files"]
-            
-            for name, link in modifs:
-                chemin_fichier = os.path.join(chemin_data, name)
-                with open(chemin_fichier, "wb") as file:
-                    with get(link) as response:
+                with open(nouveau_exe, "wb") as file:
+                    with get(infos_update["new exe"]) as response:
                         file.write(response.content)
 
-            creation_base_donnees()
-        else:
-            if infos_update["version"] != VERSION:
+                modifs = infos_update["files"]
 
-                if askokcancel("Update", f"Une nouvelle version est disponible({infos_update["version"]}).\n\nVoulez-vous mettre à jour le logiciel ?", icon="question", default="ok"):
-                    nouveau_exe = os.path.join(os.path.dirname(sys.executable), f"Panneau de contrôle nettoyage périodique{infos_update["version"]}.exe")
-
-                    with open(nouveau_exe, "wb") as file:
-                        with get(infos_update["new_exe"]) as response:
+                for name, link in modifs:
+                    chemin_fichier = os.path.join(chemin_data, name)
+                    with open(chemin_fichier, "wb") as file:
+                        with get(link) as response:
                             file.write(response.content)
 
-                    modifs = infos_update["files"]
-
-                    for name, link in modifs:
-                        chemin_fichier = os.path.join(chemin_data, name)
-                        with open(chemin_fichier, "wb") as file:
-                            with get(link) as response:
-                                file.write(response.content)
-
-                    if infos_update["bd reset"] == True:
+                if infos_update["bd reset"] == True:
+                    if os.path.exists(CHEMIN_STOCKS):
                         os.remove(CHEMIN_STOCKS)
+                    creation_base_donnees()
 
-                    os.startfile(nouveau_exe)
-                    
-                    sys.exit(0)
+                nom = sys.executable
+                
+                os.rename(nom, nom + ".old")
+                os.rename(nouveau_exe, nom)
+
+                Popen([nom],
+                      env=update_env(),
+                      creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+                      close_fds=True)
+                
+                sys.exit(0)
+    
+    if os.path.exists(sys.executable + ".old"):
+        sleep(5)
+        os.remove(sys.executable + ".old")
+
+def update_env():
+    r"""
+    Permet d'avoir un environnement nouveau pour éviter des erreurs lors de la mise à jour.
+
+    /!\ L'ia m'a aidé à coder cette fonction /!\
+    """
+    env = os.environ.copy()
+    for cle in list(env):
+        if cle.startswith(("_MEI", "_PYI")) or cle in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE","TCL_LIBRARY", "TK_LIBRARY"):
+            del env[cle]
+
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+
+    return env
 
 def creation_base_donnees():
-    """Création de la base de données de la version V1.0+"""
+    """Création de la base de données de la version V1.0"""
     with connect(CHEMIN_STOCKS) as conn:
         cur = conn.cursor()
         cur.execute("create table parametres(chemin text primary key, jours_inactivite integer, actif boolean default true)")
