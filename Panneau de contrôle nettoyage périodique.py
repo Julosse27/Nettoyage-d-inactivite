@@ -25,7 +25,7 @@ from time import sleep
 # Constantes                                                       #
 ####################################################################
 
-VERSION = "V0.5"
+VERSION = "V1"
 CHEMIN_STOCKS = os.path.join(os.getenv("appdata"), "nettoyage périodique", "Stocks.sq3") # type: ignore
 
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "aout", "setptembre", "octobre", "novembre", "décembre"]
@@ -90,9 +90,7 @@ def setup():
                       close_fds=True)
                 
                 sys.exit(0)
-
-    with open("test.txt", "at") as test:
-        test.write(str(os.path.exists(sys.executable + ".old")))
+                
     if os.path.exists(sys.executable + ".old"):
         sleep(5)
         os.remove(sys.executable + ".old")
