@@ -81,7 +81,7 @@ def setup():
 
                 nom = sys.executable
                 
-                os.rename(nom, nom + ".old")
+                os.replace(nom, nom + ".old")
                 os.rename(nouveau_exe, nom)
 
                 Popen([nom],
@@ -92,7 +92,7 @@ def setup():
                 sys.exit(0)
 
     with open("test.txt", "at") as test:
-        test.write(sys.executable + ".old\n")
+        test.write(str(os.path.exists(sys.executable + ".old")))
     if os.path.exists(sys.executable + ".old"):
         sleep(5)
         os.remove(sys.executable + ".old")
