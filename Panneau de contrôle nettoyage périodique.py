@@ -25,7 +25,7 @@ from time import sleep
 # Constantes                                                       #
 ####################################################################
 
-VERSION = "V0.1"
+VERSION = "V0.5"
 CHEMIN_STOCKS = os.path.join(os.getenv("appdata"), "nettoyage périodique", "Stocks.sq3") # type: ignore
 
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "aout", "setptembre", "octobre", "novembre", "décembre"]
