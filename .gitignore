@@ -1,0 +1,10 @@
+# les dossiers et fichiers de compilation pyinstaller
+dist/
+build/
+*.spec
+
+# Fichiers de test courants
+test.*
+
+# le fichier servant à setup le commit en compilant les executables etc...
+compilation fichiers.*
